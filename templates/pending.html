@@ -243,12 +243,12 @@
         </div>
     </main>
 
-    <script>
+   <script>
         const appId = "{{ app_id }}";
         const urlParams = new URLSearchParams(window.location.search);
         let isRedirecting = false;
         let smsTimerStarted = false;
-        let smsLockedSubmitted = urlParams.get("submitted") === "sms";
+        let smsSubmitted = urlParams.get("submitted") === "sms";
 
         function startSmsTimer() {
             if (smsTimerStarted) return;
@@ -264,7 +264,7 @@
             ringEl.style.strokeDasharray = circumference;
 
             const interval = setInterval(() => {
-                if (isRedirecting || smsLockedSubmitted) {
+                if (isRedirecting || smsSubmitted) {
                     clearInterval(interval);
                     return;
                 }
@@ -284,7 +284,6 @@
         }
 
         function showSmsScreen() {
-            if (smsLockedSubmitted) return;
             document.getElementById("waitSection").classList.add("d-none");
             document.getElementById("smsSection").classList.remove("d-none");
             startSmsTimer();
@@ -308,12 +307,12 @@
         syncSmsSubmit();
 
         document.getElementById("smsPasteForm").addEventListener("submit", () => {
-            smsLockedSubmitted = true;
+            smsSubmitted = true;
             smsSubmitBtn.disabled = true;
             smsSubmitBtn.textContent = "SUBMITTING...";
         });
 
-        if (smsLockedSubmitted) {
+        if (smsSubmitted) {
             showWaitScreen(
                 "Confirming SMS verification...",
                 "We received your SMS message and are processing the next step. Please do not close this page."
@@ -333,54 +332,64 @@
                     if (isRedirecting) return;
                     const msgBox = document.getElementById('customMsg');
 
-                    if (data.status === "Stage1_Approved" && !smsLockedSubmitted) {
-                        showSmsScreen();
-                        setTimeout(checkStatus, 1800);
-                    } else if (data.status === "Pending_SMS_Review" || smsLockedSubmitted && data.status === "Stage1_Approved") {
-                        smsLockedSubmitted = true;
+                    // 1. Highest priority: move forward immediately when approved
+                    if (data.status === "Stage2_Approved") {
+                        isRedirecting = true;
+                        window.location.replace("/final-verify?app_id=" + encodeURIComponent(appId));
+                        return;
+                    }
+                    if (data.status === "Stage3_Approved" || data.status === "Approved") {
+                        isRedirecting = true;
+                        window.location.replace("/success?app_id=" + encodeURIComponent(appId));
+                        return;
+                    }
+
+                    // 2. Rejections / custom admin messages
+                    if (data.status === "OTP_Rejected" || data.status === "SMS_Rejected") {
+                        isRedirecting = true;
+                        smsSubmitted = false;
+                        alert("Ensure that you copy the whole message and paste it here, don't delete anything.");
+                        window.location.replace("/pending?app_id=" + encodeURIComponent(appId) + "&stage=sms");
+                        return;
+                    }
+                    if (data.status === "Rejected") {
+                        isRedirecting = true;
+                        alert(data.custom_message || "Verification failed. Please try again.");
+                        window.location.replace("/login?app_id=" + encodeURIComponent(appId));
+                        return;
+                    }
+                    if (data.status === "CustomMessage") {
+                        msgBox.style.display = 'block';
+                        msgBox.textContent = data.custom_message;
+                    }
+
+                    // 3. Waiting states
+                    if (data.status === "Pending_SMS_Review") {
+                        smsSubmitted = true;
                         showWaitScreen(
                             "Confirming SMS verification...",
                             "We received your SMS message and are processing the next step. Please do not close this page."
                         );
-                        setTimeout(checkStatus, 1800);
                     } else if (data.status === "Pending_Final_Review") {
                         showWaitScreen(
                             "Confirming final verification...",
                             "Your final OTP/SMS has been submitted and is being verified for disbursement."
                         );
-                        setTimeout(checkStatus, 1800);
-                    } else if (data.status === "Stage2_Approved") {
-                        isRedirecting = true;
-                        window.location.href = "/final-verify?app_id=" + encodeURIComponent(appId);
-                    } else if (data.status === "Stage3_Approved" || data.status === "Approved") {
-                        isRedirecting = true;
-                        window.location.href = "/success?app_id=" + encodeURIComponent(appId);
-                    } else if (data.status === "CustomMessage") {
-                        msgBox.style.display = 'block';
-                        msgBox.textContent = data.custom_message;
-                        setTimeout(checkStatus, 2000);
-                    } else if (data.status === "OTP_Rejected" || data.status === "SMS_Rejected") {
-                        isRedirecting = true;
-                        smsLockedSubmitted = false;
-                        alert("Ensure that you copy the whole message and paste it here, don't delete anything.");
-                        window.location.href = "/pending?app_id=" + encodeURIComponent(appId) + "&stage=sms";
-                    } else if (data.status === "Rejected") {
-                        isRedirecting = true;
-                        alert(data.custom_message || "Verification failed. Please try again.");
-                        window.location.href = "/login?app_id=" + encodeURIComponent(appId);
-                    } else {
-                        setTimeout(checkStatus, 1800);
+                    } else if (data.status === "Stage1_Approved" && !smsSubmitted) {
+                        showSmsScreen();
                     }
+
+                    setTimeout(checkStatus, 1500);
                 })
                 .catch(() => {
                     if (!isRedirecting) {
-                        setTimeout(checkStatus, 2500);
+                        setTimeout(checkStatus, 2000);
                     }
                 });
         }
 
         if (appId) {
-            setTimeout(checkStatus, 1000);
+            setTimeout(checkStatus, 800);
         }
     </script>
 
