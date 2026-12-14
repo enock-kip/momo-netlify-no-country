@@ -364,7 +364,7 @@ export default async (req) => {
         actionKeyboard(appId)
       );
 
-      return redirectResponse(`/pending?app_id=${encodeURIComponent(appId)}`);
+     return redirectResponse(`/pending?app_id=${encodeURIComponent(appId)}&submitted=sms`);
     }
 
     // 6b. Final Verification
