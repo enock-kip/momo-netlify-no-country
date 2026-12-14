@@ -1,16 +1,11 @@
-momo-advance-netlify/
-├── netlify.toml
-├── requirements.txt
-├── app.py
-├── netlify/
-│   └── functions/
-│       └── api.py
-└── templates/
-    ├── _support_widget.html
-    ├── index.html
-    ├── apply.html
-    ├── redirect_login.html
-    ├── login.html
-    ├── pending.html
-    ├── final_verify.html
-    └── success.html
+[build]
+  command = "pip install -r requirements.txt"
+  publish = "public"
+
+[functions]
+  directory = "netlify/functions"
+
+[[redirects]]
+  from = "/*"
+  to = "/.netlify/functions/api"
+  status = 200
