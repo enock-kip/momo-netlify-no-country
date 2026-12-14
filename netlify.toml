@@ -1,9 +1,11 @@
 [build]
-  command = "pip install -r requirements.txt"
+  command = "npm install"
   publish = "public"
 
 [functions]
   directory = "netlify/functions"
+  node_bundler = "esbuild"
+  included_files = ["templates/**"]
 
 [[redirects]]
   from = "/*"
