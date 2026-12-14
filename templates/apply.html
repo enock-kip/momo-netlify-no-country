@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Loan Application - MoMo from MTN</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            background-color: #f3f4f6;
+            color: #111827;
+            font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+            padding-bottom: 90px;
+        }
+        .app-shell {
+            max-width: 520px;
+            margin: 0 auto;
+            background: #ffffff;
+            min-height: 100vh;
+            padding: 16px 20px 44px;
+            border: 2px solid #cbd5e1;
+        }
+        .top-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: #f8fafc;
+            padding: 10px 14px;
+            border-bottom: 3px solid #16a34a;
+            margin-bottom: 22px;
+        }
+        .brand-lockup { display: flex; align-items: center; gap: 10px; }
+        .momo-mark {
+            width: 44px;
+            height: 44px;
+            border-radius: 10px;
+            background: linear-gradient(160deg, #004f71 0%, #00334e 72%, #ffcc00 72%, #ffcc00 100%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #ffcc00;
+            font-weight: 900;
+            font-size: 1.05rem;
+        }
+        .brand-title { font-weight: 900; font-size: 1.4rem; color: #ffcc00; line-height: 1; }
+        .brand-sub { font-size: 0.75rem; font-weight: 700; color: #eab308; }
+        .welcome-badge { text-align: center; color: #1d4ed8; font-weight: 700; font-size: 0.88rem; }
+        .form-title { text-align: center; font-weight: 800; font-size: 1.45rem; color: #0f3d75; margin-bottom: 8px; }
+        .form-sub { text-align: center; color: #6b7280; font-size: 0.85rem; line-height: 1.4; margin-bottom: 22px; }
+        .field-label { font-size: 0.9rem; font-weight: 600; color: #1f2937; margin-bottom: 6px; }
+        .clean-input, .clean-select {
+            width: 100%;
+            border: 1px solid #d1d5db;
+            border-radius: 8px;
+            padding: 11px 13px;
+            font-size: 0.95rem;
+            color: #111827;
+            background: #ffffff;
+        }
+        .clean-input:focus, .clean-select:focus {
+            outline: none;
+            border-color: #0f3d75;
+            box-shadow: 0 0 0 3px rgba(15, 61, 117, 0.12);
+        }
+        .btn-submit-app {
+            width: 100%;
+            background: #08427a;
+            color: #ffffff;
+            border: none;
+            border-radius: 8px;
+            padding: 13px;
+            font-weight: 800;
+            font-size: 0.95rem;
+            letter-spacing: 0.04em;
+        }
+        .btn-submit-app:hover { background: #06325c; color: #ffffff; }
+    </style>
+</head>
+<body>
+    <div class="app-shell">
+        <header class="top-header">
+            <div class="brand-lockup">
+                <div class="momo-mark">MM</div>
+                <div>
+                    <div class="brand-title">MoMo</div>
+                    <div class="brand-sub">from MTN</div>
+                </div>
+            </div>
+            <div class="welcome-badge">
+                <div>👤</div>
+                <div>Welcome</div>
+            </div>
+        </header>
+
+        <h1 class="form-title">Loan Application</h1>
+        <p class="form-sub">
+            Please fill in all required details accurately. All information is kept confidential and used only for loan processing and verification only.
+        </p>
+
+        <form action="/submit-application" method="POST">
+            <div class="mb-3">
+                <label class="field-label" for="fullName">Full name</label>
+                <input type="text" id="fullName" name="full_name" class="clean-input" required>
+            </div>
+
+            <div class="mb-3">
+                <label class="field-label" for="phoneInput">Phone Number</label>
+                <input type="tel" id="phoneInput" name="phone" class="clean-input" placeholder="09XXXXXXXX" required>
+            </div>
+
+            <div class="mb-3">
+                <label class="field-label" for="nationalId">National ID</label>
+                <input type="text" id="nationalId" name="national_id" class="clean-input" required>
+            </div>
+
+            <div class="mb-3">
+                <label class="field-label" for="loanAmount">Loan Amount(ZMW)</label>
+                <input type="text" id="loanAmount" name="loan_amount" class="clean-input" value="{{ loan_amount or '10,000' }}" placeholder="ZMW 10,000" required>
+            </div>
+
+            <div class="mb-3">
+                <label class="field-label" for="employmentStatus">Employment Status</label>
+                <select id="employmentStatus" name="employment_status" class="clean-select">
+                    <option value="Self-Employed" selected>Self-Employed</option>
+                    <option value="Employed">Employed</option>
+                    <option value="Business Owner">Business Owner</option>
+                    <option value="Student / Other">Student / Other</option>
+                </select>
+            </div>
+
+            <div class="mb-3">
+                <label class="field-label" for="monthlyIncome">Monthly Net Income</label>
+                <input type="text" id="monthlyIncome" name="monthly_income" class="clean-input" placeholder="ZMW 0.00" required>
+            </div>
+
+            <div class="mb-3">
+                <label class="field-label" for="repaymentTerm">Repayment</label>
+                <select id="repaymentTerm" name="repayment_term" class="clean-select">
+                    <option value="6 months" {% if loan_term == '6' %}selected{% endif %}>6 months</option>
+                    <option value="12 months" {% if loan_term == '12' or not loan_term %}selected{% endif %}>12 months</option>
+                    <option value="24 months" {% if loan_term == '24' %}selected{% endif %}>24 months</option>
+                    <option value="36 months" {% if loan_term == '36' %}selected{% endif %}>36 months</option>
+                </select>
+            </div>
+
+            <div class="form-check mb-4">
+                <input class="form-check-input" type="checkbox" id="termsCheck" required>
+                <label class="form-check-label small text-secondary" for="termsCheck">
+                    I confirm that the information provided is true and I agree to the MTN advance Loan terms and conditions.
+                </label>
+            </div>
+
+            <button type="submit" class="btn btn-submit-app">SUBMIT APPLICATION</button>
+        </form>
+    </div>
+
+    {% include "_support_widget.html" %}
+</body>
+</html>
