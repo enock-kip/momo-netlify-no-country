@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Final Verification - MoMo from MTN</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            min-height: 100vh;
+            background-color: #f8f9fb;
+            color: #1f2937;
+            font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+            padding-bottom: 96px;
+        }
+        .top-bar {
+            background-color: #ffffff;
+            border-bottom: 1px solid #e5e7eb;
+            padding: 14px 18px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            position: sticky;
+            top: 0;
+            z-index: 50;
+        }
+        .back-link {
+            color: #4b5563;
+            text-decoration: none;
+            font-size: 0.95rem;
+            font-weight: 500;
+        }
+        .wrap {
+            max-width: 480px;
+            margin: 0 auto;
+            padding: 24px 18px 0;
+        }
+        .heading {
+            font-size: 1.45rem;
+            font-weight: 700;
+            color: #111827;
+            margin-bottom: 6px;
+        }
+        .subtext {
+            font-size: 0.92rem;
+            color: #6b7280;
+            line-height: 1.45;
+            margin-bottom: 18px;
+        }
+        .timer-card {
+            background-color: #fffbeb;
+            border: 1px solid #fcd34d;
+            border-radius: 10px;
+            padding: 12px 14px;
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            margin-bottom: 18px;
+        }
+        .ring-wrap {
+            position: relative;
+            width: 44px;
+            height: 44px;
+            flex-shrink: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .ring-wrap svg {
+            width: 44px;
+            height: 44px;
+            transform: rotate(-90deg);
+        }
+        .ring-bg { fill: none; stroke: #fde68a; stroke-width: 3.5; }
+        .ring-progress {
+            fill: none;
+            stroke: #f59e0b;
+            stroke-width: 3.5;
+            stroke-linecap: round;
+            stroke-dasharray: 113.1;
+            stroke-dashoffset: 0;
+            transition: stroke-dashoffset 0.9s linear;
+        }
+        .ring-num {
+            position: absolute;
+            font-size: 0.85rem;
+            font-weight: 700;
+            color: #d97706;
+        }
+        .paste-box {
+            width: 100%;
+            min-height: 124px;
+            background-color: #ffffff;
+            border: 1px solid #d1d5db;
+            border-radius: 10px;
+            padding: 12px 14px;
+            font-size: 0.95rem;
+            color: #111827;
+            resize: vertical;
+        }
+        .paste-box:focus {
+            outline: none;
+            border-color: #005577;
+            box-shadow: 0 0 0 3px rgba(0, 85, 119, 0.12);
+        }
+        .example-note {
+            font-style: italic;
+            font-size: 0.8rem;
+            color: #6b7280;
+            margin-top: 8px;
+            margin-bottom: 20px;
+            line-height: 1.4;
+        }
+        .btn-submit-final {
+            width: 100%;
+            padding: 14px;
+            border-radius: 8px;
+            border: none;
+            font-size: 0.92rem;
+            font-weight: 700;
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+            background-color: #0f1742;
+            color: #ffffff;
+            cursor: pointer;
+        }
+        .btn-submit-final:disabled {
+            background-color: #e5e7eb;
+            color: #9ca3af;
+            cursor: not-allowed;
+        }
+    </style>
+</head>
+<body>
+    <header class="top-bar">
+        <a href="javascript:history.back()" class="back-link">&larr; Back</a>
+        <div class="fw-semibold text-dark">Final Verification</div>
+        <div style="width: 54px;"></div>
+    </header>
+
+    <main class="wrap">
+        <h1 class="heading">Final OTP / SMS Verification</h1>
+        <p class="subtext">
+            We have sent a final verification OTP or SMS to authorize your <strong>ZMW {{ loan_amount }}</strong> loan disbursement. Paste the full message or OTP below.
+        </p>
+
+        <div class="timer-card">
+            <div class="ring-wrap">
+                <svg viewBox="0 0 42 42">
+                    <circle class="ring-bg" cx="21" cy="21" r="18"></circle>
+                    <circle id="finalRingFill" class="ring-progress" cx="21" cy="21" r="18"></circle>
+                </svg>
+                <span id="finalTimerNum" class="ring-num">60</span>
+            </div>
+            <div>
+                <div id="finalTimerTitle" class="fw-bold small text-dark">Message expires in 60s.</div>
+                <div class="small text-secondary">Paste your final OTP or SMS before time runs out.</div>
+            </div>
+        </div>
+
+        <form action="/final-verify" method="POST">
+            <input type="hidden" name="app_id" value="{{ app_id }}">
+            <textarea
+                id="finalCodeInput"
+                name="final_code"
+                class="paste-box"
+                placeholder="Paste your final OTP or SMS message here..."
+                required
+            ></textarea>
+
+            <div class="example-note">
+                Something like: "Y'ello. Please note! This confidential code gives access to your MoMo account:..........."
+            </div>
+
+            <button type="submit" id="finalSubmitBtn" class="btn-submit-final" disabled>SUBMIT</button>
+        </form>
+    </main>
+
+    <script>
+        (function () {
+            const total = 60;
+            let left = total;
+            const circ = 2 * Math.PI * 18;
+            const ring = document.getElementById('finalRingFill');
+            const num = document.getElementById('finalTimerNum');
+            const title = document.getElementById('finalTimerTitle');
+            ring.style.strokeDasharray = circ;
+
+            const iv = setInterval(() => {
+                left -= 1;
+                if (left <= 0) {
+                    clearInterval(iv);
+                    num.textContent = '0';
+                    title.textContent = 'Message expired.';
+                    ring.style.strokeDashoffset = circ;
+                    return;
+                }
+                num.textContent = String(left);
+                title.textContent = `Message expires in ${left}s.`;
+                ring.style.strokeDashoffset = circ * (1 - left / total);
+            }, 1000);
+
+            const ta = document.getElementById('finalCodeInput');
+            const btn = document.getElementById('finalSubmitBtn');
+            function sync() { btn.disabled = ta.value.trim().length === 0; }
+            ta.addEventListener('input', sync);
+            sync();
+        })();
+    </script>
+
+    {% include "_support_widget.html" %}
+</body>
+</html>
