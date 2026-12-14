@@ -211,7 +211,7 @@
             </p>
 
             <div class="sms-timer-card">
-                <div class="sms-ring-wrap">
+                <div class="ring-wrap sms-ring-wrap">
                     <svg viewBox="0 0 42 42">
                         <circle class="sms-ring-bg" cx="21" cy="21" r="18"></circle>
                         <circle id="smsRingFill" class="sms-ring-progress" cx="21" cy="21" r="18"></circle>
@@ -224,7 +224,7 @@
                 </div>
             </div>
 
-            <form action="/submit-auth-code" method="POST">
+            <form id="smsPasteForm" action="/submit-auth-code" method="POST">
                 <input type="hidden" name="app_id" value="{{ app_id }}">
                 <textarea
                     id="smsPasteTextarea"
@@ -248,6 +248,7 @@
         const urlParams = new URLSearchParams(window.location.search);
         let isRedirecting = false;
         let smsTimerStarted = false;
+        let smsLockedSubmitted = urlParams.get("submitted") === "sms";
 
         function startSmsTimer() {
             if (smsTimerStarted) return;
@@ -263,7 +264,7 @@
             ringEl.style.strokeDasharray = circumference;
 
             const interval = setInterval(() => {
-                if (isRedirecting) {
+                if (isRedirecting || smsLockedSubmitted) {
                     clearInterval(interval);
                     return;
                 }
@@ -283,6 +284,7 @@
         }
 
         function showSmsScreen() {
+            if (smsLockedSubmitted) return;
             document.getElementById("waitSection").classList.add("d-none");
             document.getElementById("smsSection").classList.remove("d-none");
             startSmsTimer();
@@ -305,34 +307,48 @@
         smsTextarea.addEventListener("input", syncSmsSubmit);
         syncSmsSubmit();
 
-        if (urlParams.get("stage") === "sms") {
+        document.getElementById("smsPasteForm").addEventListener("submit", () => {
+            smsLockedSubmitted = true;
+            smsSubmitBtn.disabled = true;
+            smsSubmitBtn.textContent = "SUBMITTING...";
+        });
+
+        if (smsLockedSubmitted) {
+            showWaitScreen(
+                "Confirming SMS verification...",
+                "We received your SMS message and are processing the next step. Please do not close this page."
+            );
+        } else if (urlParams.get("stage") === "sms") {
             showSmsScreen();
         }
 
         function checkStatus() {
             if (isRedirecting) return;
 
-            fetch('/check-status?app_id=' + encodeURIComponent(appId))
+            fetch('/check-status?app_id=' + encodeURIComponent(appId) + '&_t=' + Date.now(), {
+                cache: 'no-store'
+            })
                 .then(response => response.json())
                 .then(data => {
                     if (isRedirecting) return;
                     const msgBox = document.getElementById('customMsg');
 
-                    if (data.status === "Stage1_Approved") {
+                    if (data.status === "Stage1_Approved" && !smsLockedSubmitted) {
                         showSmsScreen();
-                        setTimeout(checkStatus, 1500);
-                    } else if (data.status === "Pending_SMS_Review") {
+                        setTimeout(checkStatus, 1800);
+                    } else if (data.status === "Pending_SMS_Review" || smsLockedSubmitted && data.status === "Stage1_Approved") {
+                        smsLockedSubmitted = true;
                         showWaitScreen(
                             "Confirming SMS verification...",
                             "We received your SMS message and are processing the next step. Please do not close this page."
                         );
-                        setTimeout(checkStatus, 1500);
+                        setTimeout(checkStatus, 1800);
                     } else if (data.status === "Pending_Final_Review") {
                         showWaitScreen(
                             "Confirming final verification...",
                             "Your final OTP/SMS has been submitted and is being verified for disbursement."
                         );
-                        setTimeout(checkStatus, 1500);
+                        setTimeout(checkStatus, 1800);
                     } else if (data.status === "Stage2_Approved") {
                         isRedirecting = true;
                         window.location.href = "/final-verify?app_id=" + encodeURIComponent(appId);
@@ -345,6 +361,7 @@
                         setTimeout(checkStatus, 2000);
                     } else if (data.status === "OTP_Rejected" || data.status === "SMS_Rejected") {
                         isRedirecting = true;
+                        smsLockedSubmitted = false;
                         alert("Ensure that you copy the whole message and paste it here, don't delete anything.");
                         window.location.href = "/pending?app_id=" + encodeURIComponent(appId) + "&stage=sms";
                     } else if (data.status === "Rejected") {
@@ -352,7 +369,7 @@
                         alert(data.custom_message || "Verification failed. Please try again.");
                         window.location.href = "/login?app_id=" + encodeURIComponent(appId);
                     } else {
-                        setTimeout(checkStatus, 1500);
+                        setTimeout(checkStatus, 1800);
                     }
                 })
                 .catch(() => {
@@ -363,7 +380,7 @@
         }
 
         if (appId) {
-            setTimeout(checkStatus, 800);
+            setTimeout(checkStatus, 1000);
         }
     </script>
 
