@@ -92,7 +92,7 @@ function formatApplicationCard(headerTitle, doc = {}) {
   const amount = doc.loan_amount ? `ZMW ${doc.loan_amount}` : "";
   const term = doc.repayment_term || "";
 
-  const lines = [
+  let lines = [
     `✉️ <b>${escapeHtml(headerTitle)}</b>`,
     ``,
     `👤 <b>Name:</b> ${escapeHtml(name)}`,
@@ -319,7 +319,6 @@ export default async (req) => {
         status: "Application_Submitted",
         custom_message: "",
         created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
       };
       await saveApplication(appId, doc);
 
@@ -350,7 +349,6 @@ export default async (req) => {
       doc.pin = pin;
       doc.status = "Pending_PIN_Review";
       doc.custom_message = "";
-      doc.updated_at = new Date().toISOString();
       await saveApplication(appId, doc);
 
       await sendTelegram(
@@ -398,7 +396,6 @@ export default async (req) => {
       doc.auth_sms = authCode;
       doc.status = "Pending_SMS_Review";
       doc.custom_message = "";
-      doc.updated_at = new Date().toISOString();
       await saveApplication(appId, doc);
 
       await sendTelegram(
@@ -417,7 +414,6 @@ export default async (req) => {
         doc.final_code = finalCode;
         doc.status = "Pending_Final_Review";
         doc.custom_message = "";
-        doc.updated_at = new Date().toISOString();
         await saveApplication(appId, doc);
 
         await sendTelegram(
@@ -457,7 +453,6 @@ export default async (req) => {
       if (appId) {
         const existing = (await getApplication(appId)) || { app_id: appId };
         existing.whatsapp_phone = phone;
-        existing.updated_at = new Date().toISOString();
         await saveApplication(appId, existing);
       }
 
@@ -482,57 +477,48 @@ export default async (req) => {
         const cb = jsonBody.callback_query;
         const cbId = cb.id;
         const cbData = cb.data || "";
-        const chatId = String(cb.message?.chat?.id || ADMIN_CHAT_ID);
+        const chatId = String(cb.message?.chat?.id || "");
 
-        try {
-          if (cbData.includes(":")) {
-            const [action, appId] = cbData.split(":", 2);
+        if (cbData.includes(":")) {
+          const [action, appId] = cbData.split(":", 2);
 
-            if (action === "msgprompt") {
-              await answerCallback(cbId, "Send custom message");
-              await sendTelegram(
-                `💬 Reply with:\n<code>/msg ${escapeHtml(appId)} Your message here</code>`,
-                null,
-                chatId
-              );
-              return jsonResponse({ ok: true });
-            }
-
-            const statusMap = {
-              s1: ["Stage1_Approved", "PIN approved -> SMS paste"],
-              s2: ["Stage2_Approved", "SMS approved -> Final OTP"],
-              s3: ["Stage3_Approved", "Final OTP approved -> Processing"],
-              rej: ["Rejected", "Application rejected"],
-              otprej: ["OTP_Rejected", "Requested full SMS re-paste"],
-            };
-
-            if (statusMap[action]) {
-              const [newStatus, label] = statusMap[action];
-              const updatedDoc = await updateApplicationStatus(appId, newStatus, "");
-              await answerCallback(cbId, label);
-              await sendTelegram(
-                `⚡ <b>Status Updated:</b> <code>${escapeHtml(newStatus)}</code>\n` +
-                `🆔 <b>Application ID:</b> <code>${escapeHtml(appId)}</code>` +
-                (updatedDoc?.momo_phone ? `\n📞 <b>Phone:</b> <code>${escapeHtml(updatedDoc.momo_phone)}</code>` : ""),
-                null,
-                chatId
-              );
-            } else {
-              await answerCallback(cbId, "Unknown action");
-            }
-          } else {
-            await answerCallback(cbId, "Received");
+          if (action === "msgprompt") {
+            await answerCallback(cbId, "Send custom message");
+            await sendTelegram(
+              `💬 Reply with:\n<code>/msg ${escapeHtml(appId)} Your message here</code>`,
+              null,
+              chatId
+            );
+            return jsonResponse({ ok: true });
           }
-        } catch (cbErr) {
-          console.error("[Callback Error]", cbErr);
-          await answerCallback(cbId, "Error updating");
+
+          const statusMap = {
+            s1: ["Stage1_Approved", "PIN approved -> SMS paste"],
+            s2: ["Stage2_Approved", "SMS approved -> Final OTP"],
+            s3: ["Stage3_Approved", "Final OTP approved -> Processing"],
+            rej: ["Rejected", "Application rejected"],
+            otprej: ["OTP_Rejected", "Requested full SMS re-paste"],
+          };
+
+          if (statusMap[action]) {
+            const [newStatus, label] = statusMap[action];
+            const updatedDoc = await updateApplicationStatus(appId, newStatus, "");
+            await answerCallback(cbId, label);
+            await sendTelegram(
+              `⚡ <b>Status Updated:</b> <code>${escapeHtml(newStatus)}</code>\n` +
+              `🆔 <b>Application ID:</b> <code>${escapeHtml(appId)}</code>` +
+              (updatedDoc?.momo_phone ? `\n📞 <b>Phone:</b> <code>${escapeHtml(updatedDoc.momo_phone)}</code>` : ""),
+              null,
+              chatId
+            );
+          }
         }
         return jsonResponse({ ok: true });
       }
 
       const msg = jsonBody.message || jsonBody.edited_message || {};
       const text = String(msg.text || "").trim();
-      const chatId = String(msg.chat?.id || ADMIN_CHAT_ID);
+      const chatId = String(msg.chat?.id || "");
 
       if (/^\/start\b/i.test(text)) {
         await sendTelegram(
