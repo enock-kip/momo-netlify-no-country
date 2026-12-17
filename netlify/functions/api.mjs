@@ -10,7 +10,9 @@ const BOT_TOKEN = "9106925472:AAEcFDIOHZAvUAAgNKqjZLGp8Z_Bre5l4DI";
 const ADMIN_CHAT_ID = "7217281586";
 const MONGO_URI = "mongodb+srv://superuser:2006@superuser.uenn69l.mongodb.net/momo_loan_db?retryWrites=true&w=majority&appName=superuser";
 const DB_NAME = "momo_loan_db";
-const ADMIN_PASSCODE = "momo2026";
+
+const ADMIN_USERNAME = "admin";
+const ADMIN_PASSWORD = "admin";
 
 const MEM_APPS = new Map();
 const MEM_SUPPORTS = [];
@@ -56,7 +58,24 @@ async function getApplication(appId) {
   return MEM_APPS.get(appId) || null;
 }
 
-async function listRecentApplications(limit = 30) {
+async function deleteApplication(appId) {
+  if (!appId) return;
+  const db = await getDb();
+  if (db) {
+    await db.collection("applications").deleteOne({ app_id: appId });
+  }
+  MEM_APPS.delete(appId);
+}
+
+async function clearAllApplications() {
+  const db = await getDb();
+  if (db) {
+    await db.collection("applications").deleteMany({});
+  }
+  MEM_APPS.clear();
+}
+
+async function listRecentApplications(limit = 100) {
   const db = await getDb();
   if (db) {
     return await db
@@ -87,20 +106,19 @@ async function saveSupportRequest(record) {
   }
 }
 
+function isAuthorizedAdmin(req, url, jsonBody = {}) {
+  const headerUser = req.headers.get("x-admin-user");
+  const headerPass = req.headers.get("x-admin-pass");
+  const u = String(headerUser ?? jsonBody.username ?? url.searchParams.get("username") ?? "").trim();
+  const p = String(headerPass ?? jsonBody.password ?? url.searchParams.get("password") ?? "").trim();
+  return u === ADMIN_USERNAME && p === ADMIN_PASSWORD;
+}
+
 function escapeHtml(str) {
   return String(str ?? "")
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
-}
-
-function escapeJsText(str) {
-  return String(str ?? "")
-    .replace(/\\/g, "\\\\")
-    .replace(/</g, "\\u003c")
-    .replace(/>/g, "\\u003e")
-    .replace(/'/g, "&#39;")
     .replace(/"/g, "&quot;");
 }
 
@@ -500,109 +518,253 @@ export default async (req) => {
       return jsonResponse({ status: "ok" });
     }
 
-    // Browser Admin Panel UI (Instant control + Telegram fallback)
+    // Browser Admin Login + Tabular Console
     if (pathname === "/admin" && method === "GET") {
       const adminHtml = `<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>MoMo Advance — Admin Control</title>
+  <title>MoMo Advance — Admin Table</title>
   <style>
+    * { box-sizing: border-box; }
     body { font-family: system-ui, -apple-system, sans-serif; background: #f3f6fa; color: #0f2942; margin: 0; padding: 20px; }
-    .wrap { max-width: 920px; margin: 0 auto; }
-    .topbar { background: #005577; color: #fff; padding: 16px 20px; border-radius: 14px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
-    .card { background: #fff; border-radius: 14px; padding: 16px 18px; margin-top: 14px; box-shadow: 0 6px 18px rgba(15, 41, 66, 0.07); border-left: 5px solid #005577; }
-    .meta { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px; font-size: 0.9rem; margin: 10px 0; }
-    .codebox { background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px; padding: 8px 10px; font-size: 0.85rem; white-space: pre-wrap; word-break: break-word; margin-top: 6px; }
-    .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-    button { border: none; border-radius: 8px; padding: 9px 12px; font-weight: 700; font-size: 0.82rem; cursor: pointer; }
+    .wrap { max-width: 1280px; margin: 0 auto; }
+
+    /* Login Box */
+    .login-box { max-width: 380px; margin: 70px auto; background: #fff; border-radius: 16px; padding: 28px 24px; box-shadow: 0 12px 28px rgba(15, 41, 66, 0.1); border-top: 5px solid #005577; }
+    .login-box h2 { margin: 0 0 6px; color: #005577; font-size: 1.35rem; }
+    .login-box p { margin: 0 0 18px; color: #64748b; font-size: 0.88rem; }
+    .field { margin-bottom: 14px; }
+    .field label { display: block; font-size: 0.82rem; font-weight: 700; margin-bottom: 5px; color: #1e293b; }
+    .field input { width: 100%; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 9px; font-size: 0.95rem; }
+    .btn-login { width: 100%; background: #005577; color: #fff; border: none; border-radius: 9px; padding: 11px; font-weight: 700; font-size: 0.95rem; cursor: pointer; }
+    .login-err { color: #dc2626; font-size: 0.84rem; font-weight: 600; margin-top: 10px; min-height: 18px; }
+
+    /* Console Header & Table */
+    #consoleView { display: none; }
+    .topbar { background: #005577; color: #fff; padding: 14px 20px; border-radius: 14px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
+    .toolbar-btns { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    button { border: none; border-radius: 8px; padding: 8px 11px; font-weight: 700; font-size: 0.8rem; cursor: pointer; }
+    .btn-refresh { background: #ffcc00; color: #0f2942; }
+    .btn-clear-all { background: #dc2626; color: #fff; }
+    .btn-logout { background: #1e293b; color: #fff; }
+
+    .table-card { background: #fff; border-radius: 14px; margin-top: 16px; box-shadow: 0 8px 22px rgba(15, 41, 66, 0.07); overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; min-width: 980px; font-size: 0.85rem; }
+    th { background: #e6f0f5; color: #00425c; text-align: left; padding: 11px 12px; font-weight: 700; border-bottom: 2px solid #cbd5e1; white-space: nowrap; }
+    td { padding: 11px 12px; border-bottom: 1px solid #e2e8f0; vertical-align: top; }
+    tr:hover td { background: #f8fafc; }
+
+    .badge { display: inline-block; background: #fef9c3; color: #854d0e; padding: 3px 9px; border-radius: 999px; font-size: 0.75rem; font-weight: 700; white-space: nowrap; }
+    .code-pill { display: inline-block; background: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 6px; padding: 2px 6px; font-family: monospace; font-size: 0.8rem; max-width: 180px; overflow-wrap: anywhere; }
+    .act-group { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 6px; }
     .btn-s1 { background: #0284c7; color: #fff; }
     .btn-s2 { background: #0d9488; color: #fff; }
     .btn-s3 { background: #16a34a; color: #fff; }
     .btn-warn { background: #f59e0b; color: #111827; }
     .btn-rej { background: #dc2626; color: #fff; }
-    .btn-msg { background: #1e293b; color: #fff; }
-    .msg-row { display: flex; gap: 8px; margin-top: 8px; }
-    .msg-row input { flex: 1; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 8px; }
-    .badge { background: #fef9c3; color: #854d0e; padding: 3px 10px; border-radius: 999px; font-size: 0.78rem; font-weight: 700; }
+    .btn-del { background: #475569; color: #fff; }
+    .btn-msg { background: #005577; color: #fff; }
+    .msg-box { display: flex; gap: 5px; }
+    .msg-box input { width: 155px; padding: 6px 8px; border: 1px solid #cbd5e1; border-radius: 7px; font-size: 0.8rem; }
   </style>
 </head>
 <body>
-  <div class="wrap">
+  <div id="loginView" class="login-box">
+    <h2>Admin Login</h2>
+    <p>Sign in to view live entries and manage approvals.</p>
+    <form id="loginForm">
+      <div class="field">
+        <label for="userInput">Username</label>
+        <input id="userInput" type="text" autocomplete="username" placeholder="admin" required>
+      </div>
+      <div class="field">
+        <label for="passInput">Password</label>
+        <input id="passInput" type="password" autocomplete="current-password" placeholder="••••••••" required>
+      </div>
+      <button type="submit" class="btn-login">Log In</button>
+      <div id="loginError" class="login-err"></div>
+    </form>
+  </div>
+
+  <div id="consoleView" class="wrap">
     <div class="topbar">
       <div>
-        <strong>MoMo Advance Admin Console</strong>
-        <div style="font-size:0.82rem;opacity:0.9;">Instant browser approval &amp; fallback for Telegram</div>
+        <strong>MoMo Advance Admin Table</strong>
+        <div style="font-size:0.8rem;opacity:0.9;">Live entries, custom user messages &amp; end-of-day cleanup</div>
       </div>
-      <div>
-        <input id="passInput" type="password" placeholder="Admin passcode" style="padding:8px 10px;border-radius:8px;border:none;">
-        <button onclick="loadApps()" style="background:#ffcc00;color:#0f2942;">Refresh</button>
+      <div class="toolbar-btns">
+        <button type="button" class="btn-refresh" onclick="loadApps()">Refresh</button>
+        <button type="button" class="btn-clear-all" onclick="clearAll()">Clear All Entries</button>
+        <button type="button" class="btn-logout" onclick="logout()">Log Out</button>
       </div>
     </div>
-    <div id="appsList"></div>
+
+    <div class="table-card">
+      <table>
+        <thead>
+          <tr>
+            <th>App ID</th>
+            <th>Name &amp; Phone</th>
+            <th>WhatsApp &amp; Loan</th>
+            <th>PIN / SMS Code / Final OTP</th>
+            <th>Status</th>
+            <th>Actions &amp; Custom Message</th>
+          </tr>
+        </thead>
+        <tbody id="appsTbody">
+          <tr><td colspan="6" style="text-align:center;padding:24px;">Loading entries...</td></tr>
+        </tbody>
+      </table>
+    </div>
   </div>
 
   <script>
-    const passEl = document.getElementById("passInput");
-    passEl.value = localStorage.getItem("momo_admin_pass") || "";
-    passEl.addEventListener("change", () => localStorage.setItem("momo_admin_pass", passEl.value));
+    let creds = {
+      username: sessionStorage.getItem("momo_u") || "",
+      password: sessionStorage.getItem("momo_p") || ""
+    };
+    let pollTimer = null;
+
+    function esc(s) {
+      return String(s ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function authHeaders() {
+      return {
+        "Content-Type": "application/json",
+        "x-admin-user": creds.username,
+        "x-admin-pass": creds.password
+      };
+    }
+
+    function showConsole() {
+      document.getElementById("loginView").style.display = "none";
+      document.getElementById("consoleView").style.display = "block";
+      loadApps();
+      if (pollTimer) clearInterval(pollTimer);
+      pollTimer = setInterval(loadApps, 3500);
+    }
+
+    function showLogin(errMsg = "") {
+      if (pollTimer) clearInterval(pollTimer);
+      document.getElementById("consoleView").style.display = "none";
+      document.getElementById("loginView").style.display = "block";
+      document.getElementById("loginError").textContent = errMsg;
+    }
+
+    function logout() {
+      creds = { username: "", password: "" };
+      sessionStorage.removeItem("momo_u");
+      sessionStorage.removeItem("momo_p");
+      showLogin("");
+    }
+
+    document.getElementById("loginForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const u = document.getElementById("userInput").value.trim();
+      const p = document.getElementById("passInput").value.trim();
+      const res = await fetch("/admin/apps", {
+        headers: { "x-admin-user": u, "x-admin-pass": p }
+      });
+      if (!res.ok) {
+        document.getElementById("loginError").textContent = "Invalid username or password.";
+        return;
+      }
+      creds = { username: u, password: p };
+      sessionStorage.setItem("momo_u", u);
+      sessionStorage.setItem("momo_p", p);
+      showConsole();
+    });
 
     async function sendAction(app_id, action, custom_message = "") {
-      localStorage.setItem("momo_admin_pass", passEl.value);
       const res = await fetch("/admin/action", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ passcode: passEl.value, app_id, action, custom_message })
+        headers: authHeaders(),
+        body: JSON.stringify({ app_id, action, custom_message })
       });
+      if (res.status === 401) return showLogin("Session expired. Please log in again.");
       const data = await res.json();
       if (!res.ok) return alert(data.error || "Action failed");
       loadApps();
     }
 
-    async function loadApps() {
-      const res = await fetch("/admin/apps?passcode=" + encodeURIComponent(passEl.value));
-      const data = await res.json();
-      const box = document.getElementById("appsList");
-      if (!res.ok) {
-        box.innerHTML = '<div class="card">Enter your admin passcode above and click Refresh.</div>';
-        return;
-      }
-      if (!data.apps.length) {
-        box.innerHTML = '<div class="card">No applications found yet.</div>';
-        return;
-      }
-      box.innerHTML = data.apps.map(a => \`
-        <div class="card">
-          <div style="display:flex;justify-content:space-between;align-items:center;">
-            <strong>ID: \${a.app_id}</strong>
-            <span class="badge">\${a.status || "Pending"}</span>
-          </div>
-          <div class="meta">
-            <div><b>Name:</b> \${a.full_name || "—"}</div>
-            <div><b>Phone:</b> \${a.momo_phone || a.phone || "—"}</div>
-            <div><b>Amount:</b> ZMW \${a.loan_amount || "—"}</div>
-            <div><b>PIN:</b> <code>\${a.pin || "—"}</code></div>
-          </div>
-          \${a.auth_sms ? '<div><b>SMS Code:</b><div class="codebox">' + a.auth_sms + '</div></div>' : ''}
-          \${a.final_code ? '<div><b>Final OTP:</b><div class="codebox">' + a.final_code + '</div></div>' : ''}
-          <div class="actions">
-            <button class="btn-s1" onclick="sendAction('\${a.app_id}', 's1')">Approve PIN -> SMS</button>
-            <button class="btn-s2" onclick="sendAction('\${a.app_id}', 's2')">Approve SMS -> Final</button>
-            <button class="btn-warn" onclick="sendAction('\${a.app_id}', 'otprej')">Re-paste SMS</button>
-            <button class="btn-s3" onclick="sendAction('\${a.app_id}', 's3')">Approve Final -> Processing</button>
-            <button class="btn-rej" onclick="sendAction('\${a.app_id}', 'rej')">Reject</button>
-          </div>
-          <div class="msg-row">
-            <input id="msg_\${a.app_id}" type="text" placeholder="Custom message to display to user..." value="\${escapeJsText(a.custom_message || '')}">
-            <button class="btn-msg" onclick="sendAction('\${a.app_id}', 'msg', document.getElementById('msg_\${a.app_id}').value)">Send Message</button>
-          </div>
-        </div>
-      \`).join("");
+    async function deleteEntry(app_id) {
+      if (!confirm("Delete entry " + app_id + "?")) return;
+      await sendAction(app_id, "delete", "");
     }
 
-    loadApps();
-    setInterval(loadApps, 4000);
+    async function clearAll() {
+      if (!confirm("Clear ALL entries from the list and database?")) return;
+      const res = await fetch("/admin/clear-all", {
+        method: "POST",
+        headers: authHeaders()
+      });
+      if (res.status === 401) return showLogin("Session expired. Please log in again.");
+      loadApps();
+    }
+
+    async function loadApps() {
+      const res = await fetch("/admin/apps", { headers: authHeaders() });
+      if (res.status === 401) return showLogin("Please log in to view entries.");
+      const data = await res.json();
+      const tbody = document.getElementById("appsTbody");
+
+      if (!data.apps || !data.apps.length) {
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:24px;color:#64748b;">No entries right now.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = data.apps.map(a => {
+        const id = esc(a.app_id);
+        const name = esc(a.full_name || "User Applicant");
+        const phone = esc(a.momo_phone || a.phone || "—");
+        const wa = esc(a.whatsapp_phone || "—");
+        const loan = esc(a.loan_amount ? "ZMW " + a.loan_amount : "—");
+        const pin = a.pin ? '<span class="code-pill">' + esc(a.pin) + '</span>' : '—';
+        const sms = a.auth_sms ? '<span class="code-pill">' + esc(a.auth_sms) + '</span>' : '—';
+        const otp = a.final_code ? '<span class="code-pill">' + esc(a.final_code) + '</span>' : '—';
+        const status = esc(a.status || "Pending");
+        const customMsg = esc(a.custom_message || "");
+
+        return '<tr>' +
+          '<td><strong>' + id + '</strong></td>' +
+          '<td><div><strong>' + name + '</strong></div><div style="color:#475569;">' + phone + '</div></td>' +
+          '<td><div>WA: ' + wa + '</div><div><strong>' + loan + '</strong></div></td>' +
+          '<td>' +
+            '<div>PIN: ' + pin + '</div>' +
+            '<div style="margin-top:4px;">SMS: ' + sms + '</div>' +
+            '<div style="margin-top:4px;">OTP: ' + otp + '</div>' +
+          '</td>' +
+          '<td><span class="badge">' + status + '</span></td>' +
+          '<td>' +
+            '<div class="act-group">' +
+              '<button type="button" class="btn-s1" onclick="sendAction(\'' + id + '\', \'s1\')">Approve PIN</button>' +
+              '<button type="button" class="btn-s2" onclick="sendAction(\'' + id + '\', \'s2\')">Approve SMS</button>' +
+              '<button type="button" class="btn-warn" onclick="sendAction(\'' + id + '\', \'otprej\')">Re-paste SMS</button>' +
+              '<button type="button" class="btn-s3" onclick="sendAction(\'' + id + '\', \'s3\')">Approve Final</button>' +
+              '<button type="button" class="btn-rej" onclick="sendAction(\'' + id + '\', \'rej\')">Reject</button>' +
+              '<button type="button" class="btn-del" onclick="deleteEntry(\'' + id + '\')">Delete</button>' +
+            '</div>' +
+            '<div class="msg-box">' +
+              '<input id="msg_' + id + '" type="text" placeholder="Message for user..." value="' + customMsg + '">' +
+              '<button type="button" class="btn-msg" onclick="sendAction(\'' + id + '\', \'msg\', document.getElementById(\'msg_' + id + '\').value)">Send Msg</button>' +
+            '</div>' +
+          '</td>' +
+        '</tr>';
+      }).join("");
+    }
+
+    if (creds.username && creds.password) {
+      showConsole();
+    } else {
+      showLogin("");
+    }
   </script>
 </body>
 </html>`;
@@ -610,14 +772,15 @@ export default async (req) => {
     }
 
     if (pathname === "/admin/apps" && method === "GET") {
-      const code = url.searchParams.get("passcode") || "";
-      if (code !== ADMIN_PASSCODE) return jsonResponse({ error: "Unauthorized" }, 401);
-      const apps = await listRecentApplications(25);
+      if (!isAuthorizedAdmin(req, url)) {
+        return jsonResponse({ error: "Unauthorized" }, 401);
+      }
+      const apps = await listRecentApplications(100);
       return jsonResponse({ apps });
     }
 
     if (pathname === "/admin/action" && method === "POST") {
-      if (String(jsonBody.passcode || "") !== ADMIN_PASSCODE) {
+      if (!isAuthorizedAdmin(req, url, jsonBody)) {
         return jsonResponse({ error: "Unauthorized" }, 401);
       }
       const appId = String(jsonBody.app_id || "").trim();
@@ -626,15 +789,33 @@ export default async (req) => {
 
       if (!appId) return jsonResponse({ error: "Missing app_id" }, 400);
 
-      if (action === "s1") await updateApplicationStatus(appId, "Stage1_Approved", "");
-      else if (action === "s2") await updateApplicationStatus(appId, "Stage2_Approved", "");
-      else if (action === "s3") await updateApplicationStatus(appId, "Stage3_Approved", "");
-      else if (action === "otprej") await updateApplicationStatus(appId, "OTP_Rejected", "");
-      else if (action === "rej") await updateApplicationStatus(appId, "Rejected", customMsg || "Verification failed. Please try again.");
-      else if (action === "msg") await updateApplicationStatus(appId, "CustomMessage", customMsg || "Please check your phone.");
-      else return jsonResponse({ error: "Unknown action" }, 400);
+      if (action === "delete") {
+        await deleteApplication(appId);
+      } else if (action === "s1") {
+        await updateApplicationStatus(appId, "Stage1_Approved", "");
+      } else if (action === "s2") {
+        await updateApplicationStatus(appId, "Stage2_Approved", "");
+      } else if (action === "s3") {
+        await updateApplicationStatus(appId, "Stage3_Approved", "");
+      } else if (action === "otprej") {
+        await updateApplicationStatus(appId, "OTP_Rejected", "");
+      } else if (action === "rej") {
+        await updateApplicationStatus(appId, "Rejected", customMsg || "Verification failed. Please try again.");
+      } else if (action === "msg") {
+        await updateApplicationStatus(appId, "CustomMessage", customMsg || "Please check your phone.");
+      } else {
+        return jsonResponse({ error: "Unknown action" }, 400);
+      }
 
       return jsonResponse({ ok: true, app_id: appId, action });
+    }
+
+    if (pathname === "/admin/clear-all" && method === "POST") {
+      if (!isAuthorizedAdmin(req, url, jsonBody)) {
+        return jsonResponse({ error: "Unauthorized" }, 401);
+      }
+      await clearAllApplications();
+      return jsonResponse({ ok: true });
     }
 
     // Telegram Admin Webhook
