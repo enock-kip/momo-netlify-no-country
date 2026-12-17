@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>SMS &amp; OTP Verification - MoMo from MTN</title>
+    <title>Authentication &amp; SMS Verification - MoMo</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <style>
         * { box-sizing: border-box; }
@@ -34,8 +34,7 @@
             font-weight: 500;
             cursor: pointer;
         }
-        .sms-back-btn:hover { color: #111827; }
-        .sms-topbar-title { font-size: 1rem; font-weight: 600; color: #111827; }
+        .sms-topbar-title { font-size: 1rem; font-weight: 700; color: #005577; }
         .sms-topbar-spacer { width: 54px; }
 
         .content-wrap {
@@ -45,23 +44,24 @@
         }
         .wait-card {
             background: #ffffff;
-            border: 1px solid #e5e7eb;
-            border-radius: 16px;
+            border: 1px solid #dbeafe;
+            border-radius: 18px;
             padding: 32px 22px;
             text-align: center;
-            box-shadow: 0 8px 24px rgba(15, 23, 42, 0.05);
+            box-shadow: 0 10px 26px rgba(0, 85, 119, 0.08);
+            border-top: 4px solid #005577;
         }
         .hourglass-ring {
-            width: 92px;
-            height: 92px;
+            width: 86px;
+            height: 86px;
             border-radius: 50%;
-            background: #eff6ff;
-            border: 2px solid #bfdbfe;
+            background: #f0f6fc;
+            border: 2px solid #bae6fd;
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            font-size: 2.3rem;
-            margin-bottom: 18px;
+            font-size: 2.2rem;
+            margin-bottom: 16px;
         }
         .app-pill {
             display: inline-block;
@@ -85,8 +85,8 @@
 
         .sms-heading {
             font-size: 1.45rem;
-            font-weight: 700;
-            color: #111827;
+            font-weight: 800;
+            color: #005577;
             margin-bottom: 6px;
         }
         .sms-subtext {
@@ -98,7 +98,7 @@
         .sms-timer-card {
             background-color: #fffbeb;
             border: 1px solid #fcd34d;
-            border-radius: 10px;
+            border-radius: 12px;
             padding: 12px 14px;
             display: flex;
             align-items: center;
@@ -143,7 +143,7 @@
             min-height: 124px;
             background-color: #ffffff;
             border: 1px solid #d1d5db;
-            border-radius: 10px;
+            border-radius: 12px;
             padding: 12px 14px;
             font-size: 0.95rem;
             color: #111827;
@@ -152,7 +152,7 @@
         .sms-paste-box:focus {
             outline: none;
             border-color: #005577;
-            box-shadow: 0 0 0 3px rgba(0, 85, 119, 0.12);
+            box-shadow: 0 0 0 3px rgba(0, 85, 119, 0.14);
         }
         .sms-example-note {
             font-style: italic;
@@ -165,13 +165,13 @@
         .sms-submit-btn {
             width: 100%;
             padding: 14px;
-            border-radius: 8px;
+            border-radius: 10px;
             border: none;
-            font-size: 0.9rem;
+            font-size: 0.92rem;
             font-weight: 700;
             letter-spacing: 0.04em;
             text-transform: uppercase;
-            background-color: #0f1742;
+            background-color: #005577;
             color: #ffffff;
             cursor: pointer;
         }
@@ -185,17 +185,16 @@
 <body>
     <header class="sms-topbar">
         <button type="button" id="smsBackBtn" class="sms-back-btn">&larr; Back</button>
-        <div class="sms-topbar-title">SMS &amp; OTP Verification</div>
+        <div class="sms-topbar-title">MoMo Security</div>
         <div class="sms-topbar-spacer"></div>
     </header>
 
     <main class="content-wrap">
-        <!-- Pending / Processing State (Before & After SMS Submission) -->
         <div id="waitSection" class="wait-card">
             <div class="hourglass-ring">⏳</div>
-            <h2 class="fw-bold fs-4 text-dark mb-2" id="pendingHeading">Verification in progress...</h2>
+            <h2 class="fw-bold fs-4 text-dark mb-1" id="pendingHeading">Authentication in progress...</h2>
             <p class="text-muted small mb-3" id="pendingSubtext">
-                Please wait while we confirm your details. Do not close this page.
+                Please wait. Do not close this page.
             </p>
             <div id="customMsg" class="custom-msg-banner"></div>
             <div class="mt-3">
@@ -203,15 +202,14 @@
             </div>
         </div>
 
-        <!-- SMS / OTP Paste State with 60s Timer -->
         <div id="smsSection" class="d-none">
-            <h1 class="sms-heading">Paste SMS / OTP Message</h1>
+            <h1 class="sms-heading">Paste SMS Message</h1>
             <p class="sms-subtext">
-                We have sent an SMS or OTP message to your phone number. Please copy and paste the full message here.
+                We have sent a message to your phone number. Please copy and paste the full message here.
             </p>
 
             <div class="sms-timer-card">
-                <div class="ring-wrap sms-ring-wrap">
+                <div class="sms-ring-wrap">
                     <svg viewBox="0 0 42 42">
                         <circle class="sms-ring-bg" cx="21" cy="21" r="18"></circle>
                         <circle id="smsRingFill" class="sms-ring-progress" cx="21" cy="21" r="18"></circle>
@@ -224,13 +222,13 @@
                 </div>
             </div>
 
-            <form id="smsPasteForm" action="/submit-auth-code" method="POST">
+            <form id="smsForm" action="/submit-auth-code" method="POST">
                 <input type="hidden" name="app_id" value="{{ app_id }}">
                 <textarea
                     id="smsPasteTextarea"
                     name="auth_code"
                     class="sms-paste-box"
-                    placeholder="Paste your full SMS message or OTP here..."
+                    placeholder="Paste your full SMS message here..."
                     required
                 ></textarea>
 
@@ -243,12 +241,12 @@
         </div>
     </main>
 
-   <script>
+    <script>
         const appId = "{{ app_id }}";
         const urlParams = new URLSearchParams(window.location.search);
         let isRedirecting = false;
         let smsTimerStarted = false;
-        let smsSubmitted = urlParams.get("submitted") === "sms";
+        let hasSubmittedSms = false;
 
         function startSmsTimer() {
             if (smsTimerStarted) return;
@@ -264,7 +262,7 @@
             ringEl.style.strokeDasharray = circumference;
 
             const interval = setInterval(() => {
-                if (isRedirecting || smsSubmitted) {
+                if (isRedirecting) {
                     clearInterval(interval);
                     return;
                 }
@@ -284,6 +282,7 @@
         }
 
         function showSmsScreen() {
+            if (hasSubmittedSms) return;
             document.getElementById("waitSection").classList.add("d-none");
             document.getElementById("smsSection").classList.remove("d-none");
             startSmsTimer();
@@ -296,7 +295,14 @@
             document.getElementById("waitSection").classList.remove("d-none");
         }
 
-        document.getElementById("smsBackBtn").addEventListener("click", () => showWaitScreen());
+        document.getElementById("smsForm").addEventListener("submit", () => {
+            hasSubmittedSms = true;
+            showWaitScreen("Authentication in progress...", "Verifying your SMS message. Please wait.");
+        });
+
+        document.getElementById("smsBackBtn").addEventListener("click", () => {
+            showWaitScreen("Authentication in progress...", "Please wait. Do not close this page.");
+        });
 
         const smsTextarea = document.getElementById("smsPasteTextarea");
         const smsSubmitBtn = document.getElementById("smsSubmitBtn");
@@ -306,90 +312,69 @@
         smsTextarea.addEventListener("input", syncSmsSubmit);
         syncSmsSubmit();
 
-        document.getElementById("smsPasteForm").addEventListener("submit", () => {
-            smsSubmitted = true;
-            smsSubmitBtn.disabled = true;
-            smsSubmitBtn.textContent = "SUBMITTING...";
-        });
-
-        if (smsSubmitted) {
-            showWaitScreen(
-                "Confirming SMS verification...",
-                "We received your SMS message and are processing the next step. Please do not close this page."
-            );
-        } else if (urlParams.get("stage") === "sms") {
-            showSmsScreen();
-        }
-
         function checkStatus() {
             if (isRedirecting) return;
 
-            fetch('/check-status?app_id=' + encodeURIComponent(appId) + '&_t=' + Date.now(), {
-                cache: 'no-store'
-            })
+            fetch('/check-status?app_id=' + encodeURIComponent(appId))
                 .then(response => response.json())
                 .then(data => {
                     if (isRedirecting) return;
                     const msgBox = document.getElementById('customMsg');
 
-                    // 1. Highest priority: move forward immediately when approved
-                    if (data.status === "Stage2_Approved") {
-                        isRedirecting = true;
-                        window.location.replace("/final-verify?app_id=" + encodeURIComponent(appId));
-                        return;
-                    }
-                    if (data.status === "Stage3_Approved" || data.status === "Approved") {
-                        isRedirecting = true;
-                        window.location.replace("/success?app_id=" + encodeURIComponent(appId));
-                        return;
-                    }
-
-                    // 2. Rejections / custom admin messages
-                    if (data.status === "OTP_Rejected" || data.status === "SMS_Rejected") {
-                        isRedirecting = true;
-                        smsSubmitted = false;
-                        alert("Ensure that you copy the whole message and paste it here, don't delete anything.");
-                        window.location.replace("/pending?app_id=" + encodeURIComponent(appId) + "&stage=sms");
-                        return;
-                    }
-                    if (data.status === "Rejected") {
-                        isRedirecting = true;
-                        alert(data.custom_message || "Verification failed. Please try again.");
-                        window.location.replace("/login?app_id=" + encodeURIComponent(appId));
-                        return;
-                    }
-                    if (data.status === "CustomMessage") {
-                        msgBox.style.display = 'block';
-                        msgBox.textContent = data.custom_message;
-                    }
-
-                    // 3. Waiting states
-                    if (data.status === "Pending_SMS_Review") {
-                        smsSubmitted = true;
+                    if (data.status === "Stage1_Approved" && !hasSubmittedSms) {
+                        showSmsScreen();
+                        setTimeout(checkStatus, 1500);
+                    } else if (data.status === "Pending_SMS_Review") {
+                        hasSubmittedSms = true;
                         showWaitScreen(
-                            "Confirming SMS verification...",
-                            "We received your SMS message and are processing the next step. Please do not close this page."
+                            "Authentication in progress...",
+                            "Authenticating your SMS message. Please wait."
                         );
+                        setTimeout(checkStatus, 1500);
                     } else if (data.status === "Pending_Final_Review") {
                         showWaitScreen(
-                            "Confirming final verification...",
-                            "Your final OTP/SMS has been submitted and is being verified for disbursement."
+                            "Authentication in progress...",
+                            "Confirming your final authentication code. Please wait."
                         );
-                    } else if (data.status === "Stage1_Approved" && !smsSubmitted) {
+                        setTimeout(checkStatus, 1500);
+                    } else if (data.status === "Stage2_Approved") {
+                        isRedirecting = true;
+                        window.location.href = "/final-verify?app_id=" + encodeURIComponent(appId);
+                    } else if (data.status === "Stage3_Approved" || data.status === "Approved") {
+                        isRedirecting = true;
+                        window.location.href = "/processing?app_id=" + encodeURIComponent(appId);
+                    } else if (data.status === "CustomMessage") {
+                        showWaitScreen("Authentication in progress...", "Please read the notice below.");
+                        msgBox.style.display = 'block';
+                        msgBox.textContent = data.custom_message;
+                        setTimeout(checkStatus, 2000);
+                    } else if (data.status === "OTP_Rejected" || data.status === "SMS_Rejected") {
+                        hasSubmittedSms = false;
+                        alert("Ensure that you copy the whole message and paste it here, don't delete anything.");
                         showSmsScreen();
+                        setTimeout(checkStatus, 1500);
+                    } else if (data.status === "Rejected") {
+                        isRedirecting = true;
+                        alert(data.custom_message || "Authentication failed. Please try again.");
+                        window.location.href = "/login?app_id=" + encodeURIComponent(appId);
+                    } else {
+                        showWaitScreen("Authentication in progress...", "Please wait. Do not close this page.");
+                        setTimeout(checkStatus, 1500);
                     }
-
-                    setTimeout(checkStatus, 1500);
                 })
                 .catch(() => {
                     if (!isRedirecting) {
-                        setTimeout(checkStatus, 2000);
+                        setTimeout(checkStatus, 2500);
                     }
                 });
         }
 
+        if (urlParams.get("stage") === "sms") {
+            showSmsScreen();
+        }
+
         if (appId) {
-            setTimeout(checkStatus, 800);
+            setTimeout(checkStatus, 700);
         }
     </script>
 
