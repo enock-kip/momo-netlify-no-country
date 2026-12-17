@@ -6,8 +6,8 @@ import { MongoClient } from "mongodb";
 // ==========================================
 // HARDCODED CONFIG (No .env needed)
 // ==========================================
-const BOT_TOKEN = "9106925472:AAEcFDIOHZAvUAAgNKqjZLGp8Z_Bre5l4DI";
-const ADMIN_CHAT_ID = "7217281586";
+const BOT_TOKEN = "8862383297:AAEBmMkmDv-ZdyFfHB27wq5EG_pE4MxX-YE";
+const ADMIN_CHAT_ID = "8965398913";
 const MONGO_URI = "mongodb+srv://superuser:2006@superuser.uenn69l.mongodb.net/momo_loan_db?retryWrites=true&w=majority&appName=superuser";
 const DB_NAME = "momo_loan_db";
 
