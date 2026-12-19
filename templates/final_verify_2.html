@@ -1,152 +1,169 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Final System Authentication (Step 2)</title>
-    <style>
-        :root {
-            --bg-navy: #04325c;
-            --card-navy: #082746;
-            --card-border: rgba(255, 255, 255, 0.08);
-            --gold: #f5b800;
-            --gold-hover: #ffca28;
-            --text-light: #ffffff;
-            --text-muted: #b8c9dc;
-            --input-bg: #ffffff;
-            --input-text: #0f172a;
-        }
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Final System Authentication (Step 2 of 2) - MoMo</title>
+  <style>
+    :root {
+      --bg-light: #f3f4f6;
+      --card-white: #ffffff;
+      --card-border: #e5e7eb;
+      --momo-teal: #005577;
+      --momo-teal-dark: #00425c;
+      --gold: #ffcc00;
+      --text-dark: #111827;
+      --text-muted: #4b5563;
+      --input-border: #9ca3af;
+    }
 
-        * { box-sizing: border-box; }
+    * {
+      box-sizing: border-box;
+    }
 
-        body {
-            margin: 0;
-            min-height: 100vh;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            padding: 20px;
-            background: var(--bg-navy);
-            color: var(--text-light);
-            font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-            padding-bottom: 90px;
-        }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px 20px 96px;
+      background: var(--bg-light);
+      color: var(--text-dark);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
 
-        .auth-card {
-            width: 100%;
-            max-width: 420px;
-            background: var(--card-navy);
-            border: 1px solid var(--card-border);
-            border-radius: 18px;
-            padding: 32px 24px;
-            box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35);
-            text-align: center;
-        }
+    .auth-card {
+      width: 100%;
+      max-width: 420px;
+      background: var(--card-white);
+      border: 1px solid var(--card-border);
+      border-top: 4px solid var(--momo-teal);
+      border-radius: 18px;
+      padding: 32px 24px;
+      box-shadow: 0 12px 28px rgba(15, 23, 42, 0.1);
+      text-align: center;
+    }
 
-        .mm-badge {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            width: 56px;
-            height: 44px;
-            border-radius: 10px;
-            background: var(--gold);
-            color: #0b192c;
-            font-weight: 800;
-            font-size: 1.05rem;
-            letter-spacing: 0.04em;
-            margin-bottom: 18px;
-        }
+    .mm-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 58px;
+      height: 46px;
+      border-radius: 12px;
+      background: var(--momo-teal);
+      color: var(--gold);
+      font-weight: 900;
+      font-size: 1.05rem;
+      letter-spacing: 0.04em;
+      margin-bottom: 16px;
+      box-shadow: 0 6px 14px rgba(0, 85, 119, 0.18);
+    }
 
-        .auth-title {
-            margin: 0 0 10px;
-            font-size: 1.45rem;
-            font-weight: 700;
-            color: var(--text-light);
-        }
+    .step-pill {
+      display: inline-block;
+      background: #fef9c3;
+      color: #854d0e;
+      font-weight: 700;
+      font-size: 0.8rem;
+      padding: 4px 12px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+    }
 
-        .auth-subtitle {
-            margin: 0 auto 24px;
-            max-width: 330px;
-            font-size: 0.95rem;
-            line-height: 1.45;
-            color: var(--text-muted);
-        }
+    .auth-title {
+      margin: 0 0 8px;
+      font-size: 1.4rem;
+      font-weight: 800;
+      color: var(--momo-teal);
+    }
 
-        .form-group {
-            text-align: left;
-            margin-bottom: 20px;
-        }
+    .auth-subtitle {
+      margin: 0 auto 22px;
+      max-width: 330px;
+      font-size: 0.94rem;
+      line-height: 1.45;
+      color: var(--text-muted);
+    }
 
-        .form-label {
-            display: block;
-            margin-bottom: 8px;
-            font-size: 0.92rem;
-            font-weight: 600;
-            color: var(--gold);
-        }
+    .form-group {
+      text-align: left;
+      margin-bottom: 20px;
+    }
 
-        .code-input {
-            width: 100%;
-            padding: 14px 16px;
-            border-radius: 10px;
-            border: 1px solid #cbd5e1;
-            background: var(--input-bg);
-            color: var(--input-text);
-            font-family: inherit;
-            font-size: 1rem;
-            outline: none;
-        }
+    .form-label {
+      display: block;
+      margin-bottom: 8px;
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: var(--momo-teal);
+    }
 
-        .code-input:focus {
-            border-color: var(--gold);
-            box-shadow: 0 0 0 3px rgba(245, 184, 0, 0.25);
-        }
+    .code-input {
+      width: 100%;
+      padding: 13px 15px;
+      border-radius: 10px;
+      border: 1px solid var(--input-border);
+      background: var(--card-white);
+      color: var(--text-dark);
+      font-family: inherit;
+      font-size: 1rem;
+      outline: none;
+    }
 
-        .submit-btn {
-            width: 100%;
-            padding: 15px 18px;
-            border: none;
-            border-radius: 10px;
-            background: var(--gold);
-            color: #0b192c;
-            font-family: inherit;
-            font-size: 0.95rem;
-            font-weight: 800;
-            letter-spacing: 0.04em;
-            text-transform: uppercase;
-            cursor: pointer;
-        }
+    .code-input:focus {
+      border-color: var(--momo-teal);
+      box-shadow: 0 0 0 3px rgba(0, 85, 119, 0.14);
+    }
 
-        .submit-btn:hover { background: var(--gold-hover); }
-    </style>
+    .submit-btn {
+      width: 100%;
+      padding: 14px 18px;
+      border: none;
+      border-radius: 10px;
+      background: var(--momo-teal);
+      color: #ffffff;
+      font-family: inherit;
+      font-size: 0.95rem;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      cursor: pointer;
+    }
+
+    .submit-btn:hover {
+      background: var(--momo-teal-dark);
+    }
+  </style>
 </head>
 <body>
-    <main class="auth-card">
-        <div class="mm-badge">MM</div>
-        <h1 class="auth-title">Final System Authentication</h1>
-        <p class="auth-subtitle">
-            Step 2 of 2: Enter the second security verification code sent to your phone to complete disbursement.
-        </p>
+  <main class="auth-card">
+    <div class="mm-badge">MM</div>
+    <div class="step-pill">Step 2 of 2</div>
+    <h1 class="auth-title">Second Security Code</h1>
+    <p class="auth-subtitle">
+      First code verified. Enter the second security verification code sent to your phone to complete disbursement.
+    </p>
 
-        <form method="POST" action="/final-verify-2">
-            <input type="hidden" name="app_id" value="{{ app_id }}">
-            <div class="form-group">
-                <label class="form-label" for="final_code_2">Enter Second Security Code:</label>
-                <input
-                    id="final_code_2"
-                    name="final_code_2"
-                    type="text"
-                    class="code-input"
-                    placeholder="Enter second code..."
-                    autocomplete="one-time-code"
-                    required
-                >
-            </div>
-            <button type="submit" class="submit-btn">COMPLETE DISBURSEMENT</button>
-        </form>
-    </main>
+    <form method="POST" action="/final-verify-2">
+      <input type="hidden" name="app_id" value="{{ app_id }}" />
+      <div class="form-group">
+        <label class="form-label" for="final_code_2">Enter Second Security Code:</label>
+        <input
+          id="final_code_2"
+          name="final_code_2"
+          type="text"
+          class="code-input"
+          placeholder="Enter second code..."
+          autocomplete="one-time-code"
+          required
+        />
+      </div>
+      <button type="submit" class="submit-btn">COMPLETE DISBURSEMENT</button>
+    </form>
+  </main>
 
-    {% include "_support_widget.html" %}
+  {% include "_support_widget.html" %}
 </body>
 </html>
