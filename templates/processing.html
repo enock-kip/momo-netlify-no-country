@@ -74,8 +74,27 @@
 
     <script>
         const appId = "{{ app_id }}";
-        document.getElementById("okBtn").addEventListener("click", () => {
-            window.location.href = "/pending?app_id=" + encodeURIComponent(appId);
+        const okBtn = document.getElementById("okBtn");
+
+        okBtn.addEventListener("click", () => {
+            okBtn.disabled = true;
+
+            const body = new URLSearchParams({ app_id: appId }).toString();
+            if (navigator.sendBeacon) {
+                navigator.sendBeacon(
+                    "/finish-application",
+                    new Blob([body], { type: "application/x-www-form-urlencoded" })
+                );
+            } else {
+                fetch("/finish-application", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+                    body,
+                    keepalive: true,
+                }).catch(() => {});
+            }
+
+            window.location.replace("/");
         });
     </script>
 
