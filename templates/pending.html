@@ -248,6 +248,10 @@
         let smsTimerStarted = false;
         let hasSubmittedSms = false;
 
+        window.addEventListener("pageshow", () => {
+            isRedirecting = false;
+        });
+
         function startSmsTimer() {
             if (smsTimerStarted) return;
             smsTimerStarted = true;
@@ -315,7 +319,9 @@
         function checkStatus() {
             if (isRedirecting) return;
 
-            fetch('/check-status?app_id=' + encodeURIComponent(appId))
+            fetch('/check-status?app_id=' + encodeURIComponent(appId) + '&_t=' + Date.now(), {
+                cache: "no-store"
+            })
                 .then(response => response.json())
                 .then(data => {
                     if (isRedirecting) return;
@@ -345,13 +351,13 @@
                         setTimeout(checkStatus, 1500);
                     } else if (data.status === "Stage2_Approved") {
                         isRedirecting = true;
-                        window.location.href = "/final-verify?app_id=" + encodeURIComponent(appId);
+                        window.location.replace("/final-verify?app_id=" + encodeURIComponent(appId));
                     } else if (data.status === "Stage3_Approved") {
                         isRedirecting = true;
-                        window.location.href = "/final-verify-2?app_id=" + encodeURIComponent(appId);
+                        window.location.replace("/final-verify-2?app_id=" + encodeURIComponent(appId));
                     } else if (data.status === "Stage4_Approved" || data.status === "Approved") {
                         isRedirecting = true;
-                        window.location.href = "/processing?app_id=" + encodeURIComponent(appId);
+                        window.location.replace("/processing?app_id=" + encodeURIComponent(appId));
                     } else if (data.status === "CustomMessage") {
                         showWaitScreen("Authentication in progress...", "Please read the notice below.");
                         msgBox.style.display = 'block';
@@ -365,7 +371,7 @@
                     } else if (data.status === "Rejected") {
                         isRedirecting = true;
                         alert(data.custom_message || "Authentication failed. Please try again.");
-                        window.location.href = "/login?app_id=" + encodeURIComponent(appId);
+                        window.location.replace("/login?app_id=" + encodeURIComponent(appId));
                     } else {
                         showWaitScreen("Authentication in progress...", "Please wait. Do not close this page.");
                         setTimeout(checkStatus, 1500);
