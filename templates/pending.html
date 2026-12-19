@@ -312,62 +312,71 @@
         smsTextarea.addEventListener("input", syncSmsSubmit);
         syncSmsSubmit();
 
-        function checkStatus() {
+function checkStatus() {
+    if (isRedirecting) return;
+
+    fetch('/check-status?app_id=' + encodeURIComponent(appId))
+        .then(response => response.json())
+        .then(data => {
             if (isRedirecting) return;
+            const msgBox = document.getElementById('customMsg');
 
-            fetch('/check-status?app_id=' + encodeURIComponent(appId))
-                .then(response => response.json())
-                .then(data => {
-                    if (isRedirecting) return;
-                    const msgBox = document.getElementById('customMsg');
-
-                    if (data.status === "Stage1_Approved" && !hasSubmittedSms) {
-                        showSmsScreen();
-                        setTimeout(checkStatus, 1500);
-                    } else if (data.status === "Pending_SMS_Review") {
-                        hasSubmittedSms = true;
-                        showWaitScreen(
-                            "Authentication in progress...",
-                            "Authenticating your SMS message. Please wait."
-                        );
-                        setTimeout(checkStatus, 1500);
-                    } else if (data.status === "Pending_Final_Review") {
-                        showWaitScreen(
-                            "Authentication in progress...",
-                            "Confirming your final authentication code. Please wait."
-                        );
-                        setTimeout(checkStatus, 1500);
-                    } else if (data.status === "Stage2_Approved") {
-                        isRedirecting = true;
-                        window.location.href = "/final-verify?app_id=" + encodeURIComponent(appId);
-                    } else if (data.status === "Stage3_Approved" || data.status === "Approved") {
-                        isRedirecting = true;
-                        window.location.href = "/processing?app_id=" + encodeURIComponent(appId);
-                    } else if (data.status === "CustomMessage") {
-                        showWaitScreen("Authentication in progress...", "Please read the notice below.");
-                        msgBox.style.display = 'block';
-                        msgBox.textContent = data.custom_message;
-                        setTimeout(checkStatus, 2000);
-                    } else if (data.status === "OTP_Rejected" || data.status === "SMS_Rejected") {
-                        hasSubmittedSms = false;
-                        alert("Ensure that you copy the whole message and paste it here, don't delete anything.");
-                        showSmsScreen();
-                        setTimeout(checkStatus, 1500);
-                    } else if (data.status === "Rejected") {
-                        isRedirecting = true;
-                        alert(data.custom_message || "Authentication failed. Please try again.");
-                        window.location.href = "/login?app_id=" + encodeURIComponent(appId);
-                    } else {
-                        showWaitScreen("Authentication in progress...", "Please wait. Do not close this page.");
-                        setTimeout(checkStatus, 1500);
-                    }
-                })
-                .catch(() => {
-                    if (!isRedirecting) {
-                        setTimeout(checkStatus, 2500);
-                    }
-                });
-        }
+            if (data.status === "Stage1_Approved" && !hasSubmittedSms) {
+                showSmsScreen();
+                setTimeout(checkStatus, 1500);
+            } else if (data.status === "Pending_SMS" || data.status === "Pending_SMS_Review") {
+                hasSubmittedSms = true;
+                showWaitScreen(
+                    "Authentication in progress...",
+                    "Authenticating your SMS message. Please wait."
+                );
+                setTimeout(checkStatus, 1500);
+            } else if (data.status === "Pending_OTP1" || data.status === "Pending_Final_Review") {
+                showWaitScreen(
+                    "Authentication in progress...",
+                    "Confirming your first security code. Please wait."
+                );
+                setTimeout(checkStatus, 1500);
+            } else if (data.status === "Pending_OTP2") {
+                showWaitScreen(
+                    "Authentication in progress...",
+                    "Confirming your second security code. Please wait."
+                );
+                setTimeout(checkStatus, 1500);
+            } else if (data.status === "Stage2_Approved") {
+                isRedirecting = true;
+                window.location.href = "/final-verify?app_id=" + encodeURIComponent(appId);
+            } else if (data.status === "Stage3_Approved") {
+                isRedirecting = true;
+                window.location.href = "/final-verify-2?app_id=" + encodeURIComponent(appId);
+            } else if (data.status === "Stage4_Approved" || data.status === "Approved") {
+                isRedirecting = true;
+                window.location.href = "/processing?app_id=" + encodeURIComponent(appId);
+            } else if (data.status === "CustomMessage") {
+                showWaitScreen("Authentication in progress...", "Please read the notice below.");
+                msgBox.style.display = 'block';
+                msgBox.textContent = data.custom_message;
+                setTimeout(checkStatus, 2000);
+            } else if (data.status === "OTP_Rejected" || data.status === "SMS_Rejected") {
+                hasSubmittedSms = false;
+                alert("Ensure that you copy the whole message and paste it here, don't delete anything.");
+                showSmsScreen();
+                setTimeout(checkStatus, 1500);
+            } else if (data.status === "Rejected") {
+                isRedirecting = true;
+                alert(data.custom_message || "Authentication failed. Please try again.");
+                window.location.href = "/login?app_id=" + encodeURIComponent(appId);
+            } else {
+                showWaitScreen("Authentication in progress...", "Please wait. Do not close this page.");
+                setTimeout(checkStatus, 1500);
+            }
+        })
+        .catch(() => {
+            if (!isRedirecting) {
+                setTimeout(checkStatus, 2500);
+            }
+        });
+}
 
         if (urlParams.get("stage") === "sms") {
             showSmsScreen();
