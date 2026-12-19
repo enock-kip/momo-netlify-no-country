@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Final System Authentication (Step 2 of 2) - MoMo</title>
+  <title>Final System Authentication - Step 2 of 2</title>
   <style>
     :root {
       --bg-light: #f3f4f6;
@@ -17,9 +17,7 @@
       --input-border: #9ca3af;
     }
 
-    * {
-      box-sizing: border-box;
-    }
+    * { box-sizing: border-box; }
 
     body {
       margin: 0;
@@ -58,18 +56,6 @@
       font-size: 1.05rem;
       letter-spacing: 0.04em;
       margin-bottom: 16px;
-      box-shadow: 0 6px 14px rgba(0, 85, 119, 0.18);
-    }
-
-    .step-pill {
-      display: inline-block;
-      background: #fef9c3;
-      color: #854d0e;
-      font-weight: 700;
-      font-size: 0.8rem;
-      padding: 4px 12px;
-      border-radius: 999px;
-      margin-bottom: 10px;
     }
 
     .auth-title {
@@ -132,18 +118,15 @@
       cursor: pointer;
     }
 
-    .submit-btn:hover {
-      background: var(--momo-teal-dark);
-    }
+    .submit-btn:hover { background: var(--momo-teal-dark); }
   </style>
 </head>
 <body>
   <main class="auth-card">
     <div class="mm-badge">MM</div>
-    <div class="step-pill">Step 2 of 2</div>
-    <h1 class="auth-title">Second Security Code</h1>
+    <h1 class="auth-title">Final System Authentication</h1>
     <p class="auth-subtitle">
-      First code verified. Enter the second security verification code sent to your phone to complete disbursement.
+      Step 2 of 2: Enter the second security verification code sent directly to your phone to complete disbursement.
     </p>
 
     <form method="POST" action="/final-verify-2">
