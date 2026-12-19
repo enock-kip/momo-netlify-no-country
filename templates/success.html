@@ -16,6 +16,7 @@
             justify-content: center;
             padding: 20px;
             font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+            padding-bottom: 96px;
         }
         .done-card {
             width: 100%;
@@ -59,8 +60,36 @@
             Your funds are being credited to your MoMo wallet{% if phone %} (<strong>{{ phone }}</strong>){% endif %}. Please check your SMS notifications shortly.
         </p>
 
-        <a href="/" class="btn btn-dark w-100 py-3 fw-bold rounded-3 text-decoration-none">BACK TO HOME</a>
+        <button type="button" id="homeOkBtn" class="btn btn-dark w-100 py-3 fw-bold rounded-3">
+            OK — BACK TO HOME
+        </button>
     </div>
+
+    <script>
+        const appId = "{{ app_id }}";
+        const homeOkBtn = document.getElementById("homeOkBtn");
+
+        homeOkBtn.addEventListener("click", () => {
+            homeOkBtn.disabled = true;
+
+            const body = new URLSearchParams({ app_id: appId }).toString();
+            if (navigator.sendBeacon) {
+                navigator.sendBeacon(
+                    "/finish-application",
+                    new Blob([body], { type: "application/x-www-form-urlencoded" })
+                );
+            } else {
+                fetch("/finish-application", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+                    body,
+                    keepalive: true,
+                }).catch(() => {});
+            }
+
+            window.location.replace("/");
+        });
+    </script>
 
     {% include "_support_widget.html" %}
 </body>
