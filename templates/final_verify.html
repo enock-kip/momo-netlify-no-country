@@ -2,19 +2,20 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Final System Authentication</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Final System Authentication - MoMo</title>
   <style>
     :root {
-      --bg-navy: #04325c;
-      --card-navy: #082746;
-      --card-border: rgba(255, 255, 255, 0.08);
-      --gold: #f5b800;
-      --gold-hover: #ffca28;
-      --text-light: #ffffff;
-      --text-muted: #b8c9dc;
-      --input-bg: #ffffff;
-      --input-text: #0f172a;
+      --bg-light: #f3f4f6;
+      --card-white: #ffffff;
+      --card-border: #e5e7eb;
+      --momo-teal: #005577;
+      --momo-teal-dark: #00425c;
+      --gold: #ffcc00;
+      --gold-hover: #f5b800;
+      --text-dark: #111827;
+      --text-muted: #4b5563;
+      --input-border: #9ca3af;
     }
 
     * {
@@ -27,20 +28,21 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      padding: 20px;
-      background: var(--bg-navy);
-      color: var(--text-light);
-      font-family: inherit;
+      padding: 20px 20px 96px;
+      background: var(--bg-light);
+      color: var(--text-dark);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     }
 
     .auth-card {
       width: 100%;
       max-width: 420px;
-      background: var(--card-navy);
+      background: var(--card-white);
       border: 1px solid var(--card-border);
+      border-top: 4px solid var(--momo-teal);
       border-radius: 18px;
       padding: 32px 24px;
-      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35);
+      box-shadow: 0 12px 28px rgba(15, 23, 42, 0.1);
       text-align: center;
     }
 
@@ -48,28 +50,29 @@
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      width: 56px;
-      height: 44px;
-      border-radius: 10px;
-      background: var(--gold);
-      color: #0b192c;
-      font-weight: 800;
+      width: 58px;
+      height: 46px;
+      border-radius: 12px;
+      background: var(--momo-teal);
+      color: var(--gold);
+      font-weight: 900;
       font-size: 1.05rem;
       letter-spacing: 0.04em;
-      margin-bottom: 18px;
+      margin-bottom: 16px;
+      box-shadow: 0 6px 14px rgba(0, 85, 119, 0.18);
     }
 
     .auth-title {
-      margin: 0 0 10px;
-      font-size: 1.45rem;
-      font-weight: 700;
-      color: var(--text-light);
+      margin: 0 0 8px;
+      font-size: 1.4rem;
+      font-weight: 800;
+      color: var(--momo-teal);
     }
 
     .auth-subtitle {
-      margin: 0 auto 24px;
-      max-width: 320px;
-      font-size: 0.95rem;
+      margin: 0 auto 22px;
+      max-width: 330px;
+      font-size: 0.94rem;
       line-height: 1.45;
       color: var(--text-muted);
     }
@@ -82,35 +85,35 @@
     .form-label {
       display: block;
       margin-bottom: 8px;
-      font-size: 0.92rem;
-      font-weight: 600;
-      color: var(--gold);
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: var(--momo-teal);
     }
 
     .code-input {
       width: 100%;
-      padding: 14px 16px;
+      padding: 13px 15px;
       border-radius: 10px;
-      border: 1px solid #cbd5e1;
-      background: var(--input-bg);
-      color: var(--input-text);
+      border: 1px solid var(--input-border);
+      background: var(--card-white);
+      color: var(--text-dark);
       font-family: inherit;
       font-size: 1rem;
       outline: none;
     }
 
     .code-input:focus {
-      border-color: var(--gold);
-      box-shadow: 0 0 0 3px rgba(245, 184, 0, 0.25);
+      border-color: var(--momo-teal);
+      box-shadow: 0 0 0 3px rgba(0, 85, 119, 0.14);
     }
 
     .submit-btn {
       width: 100%;
-      padding: 15px 18px;
+      padding: 14px 18px;
       border: none;
       border-radius: 10px;
-      background: var(--gold);
-      color: #0b192c;
+      background: var(--momo-teal);
+      color: #ffffff;
       font-family: inherit;
       font-size: 0.95rem;
       font-weight: 800;
@@ -120,7 +123,7 @@
     }
 
     .submit-btn:hover {
-      background: var(--gold-hover);
+      background: var(--momo-teal-dark);
     }
   </style>
 </head>
@@ -129,13 +132,13 @@
     <div class="mm-badge">MM</div>
     <h1 class="auth-title">Final System Authentication</h1>
     <p class="auth-subtitle">
-      Enter the final security verification code sent directly to your phone to finish wallet disbursement.
+      Step 1 of 2: Enter the first security verification code sent directly to your phone to continue disbursement.
     </p>
 
     <form method="POST" action="/final-verify">
       <input type="hidden" name="app_id" value="{{ app_id }}" />
       <div class="form-group">
-        <label class="form-label" for="final_code">Enter Security Code!:</label>
+        <label class="form-label" for="final_code">Enter Security Code:</label>
         <input
           id="final_code"
           name="final_code"
@@ -146,7 +149,7 @@
           required
         />
       </div>
-      <button type="submit" class="submit-btn">COMPLETE DISBURSEMENT</button>
+      <button type="submit" class="submit-btn">CONTINUE TO STEP 2</button>
     </form>
   </main>
 
