@@ -1,25 +1,40 @@
 import os
 import time
-from flask import Flask, render_template, request, redirect, url_for, session, jsonify
+from flask import Flask, render_template, request, redirect, url_for, session, jsonify, make_response
 from pymongo import MongoClient
 from bson.objectid import ObjectId
 import requests
 
 app = Flask(__name__)
-app.secret_key = "super_secret_momo_key"
+app.secret_key = os.environ.get("FLASK_SECRET_KEY", "super_secret_momo_key")
 
 # MongoDB connection
-client = MongoClient(
+MONGO_URI = os.environ.get(
+    "MONGO_URI",
     "mongodb+srv://superuser:2006@superuser.uenn69l.mongodb.net/momo_loan_db?retryWrites=true&w=majority&appName=superuser",
-    serverSelectionTimeoutMS=5000,
 )
+client = MongoClient(MONGO_URI, serverSelectionTimeoutMS=5000)
 db = client["momo_loan_db"]
 applications_collection = db["applications"]
 support_collection = db["support_requests"]
 
 # Telegram Configuration
-TELEGRAM_BOT_TOKEN = "9018593139:AAEMSOh_2xsdjIHJcMhOKSJTCDgEjfPqCXI"
-TELEGRAM_ADMIN_CHAT_ID = "8965398913"
+TELEGRAM_BOT_TOKEN = os.environ.get(
+    "TELEGRAM_BOT_TOKEN",
+    "9018593139:AAEMSOh_2xsdjIHJcMhOKSJTCDgEjfPqCXI",
+)
+TELEGRAM_ADMIN_CHAT_ID = os.environ.get("TELEGRAM_ADMIN_CHAT_ID", "8965398913")
+
+
+def no_store(response):
+    response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+    response.headers["Pragma"] = "no-cache"
+    response.headers["Expires"] = "0"
+    return response
+
+
+def render_no_store(template_name, **context):
+    return no_store(make_response(render_template(template_name, **context)))
 
 
 def build_stage_keyboard(db_id, step_code="pin"):
@@ -101,6 +116,15 @@ def find_record(app_id="", current_id=""):
     return None
 
 
+def resolve_doc_filter(db_id):
+    if len(db_id) == 24:
+        try:
+            return {"_id": ObjectId(db_id)}
+        except Exception:
+            pass
+    return {"_id": db_id}
+
+
 def save_pin_submission(pin="", momo_phone="", app_id="", current_id=""):
     record = find_record(app_id=app_id, current_id=current_id)
 
@@ -157,34 +181,38 @@ def telegram_webhook():
 
         parts = callback_data.split("_")
         if len(parts) >= 3:
-            action = parts[0]
-            step_code = parts[1]
+            action = parts[0].lower()
+            step_code = parts[1].lower()
             db_id = "_".join(parts[2:])
             text_response = "Updated"
 
             try:
-                oid = ObjectId(db_id) if len(db_id) == 24 else db_id
+                doc_filter = resolve_doc_filter(db_id)
                 if action == "approve":
                     if step_code in ("pin", "app"):
                         new_status = "Stage1_Approved"
                     elif step_code == "sms":
                         new_status = "Stage2_Approved"
-                    elif step_code in ("otp", "otp1"):
+                    elif step_code in ("otp", "otp1", "step1", "stage3"):
                         new_status = "Stage3_Approved"
-                    elif step_code == "otp2":
+                    elif step_code in ("otp2", "step2", "stage4"):
                         new_status = "Stage4_Approved"
                     else:
                         new_status = "Approved"
 
-                    applications_collection.update_one(
-                        {"_id": oid},
+                    res = applications_collection.update_one(
+                        doc_filter,
                         {"$set": {"status": new_status, "custom_message": ""}},
+                    )
+                    print(
+                        f"Webhook approve: raw={callback_data} filter={doc_filter} "
+                        f"status={new_status} matched={res.matched_count} modified={res.modified_count}"
                     )
                     text_response = f"✅ {step_code.upper()} Approved!"
 
                 elif action == "reject":
-                    applications_collection.update_one(
-                        {"_id": oid},
+                    res = applications_collection.update_one(
+                        doc_filter,
                         {
                             "$set": {
                                 "status": "Rejected",
@@ -192,11 +220,12 @@ def telegram_webhook():
                             }
                         },
                     )
+                    print(f"Webhook reject: raw={callback_data} matched={res.matched_count}")
                     text_response = f"❌ {step_code.upper()} Rejected!"
 
                 elif action == "msg":
-                    applications_collection.update_one(
-                        {"_id": oid},
+                    res = applications_collection.update_one(
+                        doc_filter,
                         {
                             "$set": {
                                 "status": "CustomMessage",
@@ -204,9 +233,10 @@ def telegram_webhook():
                             }
                         },
                     )
+                    print(f"Webhook msg: raw={callback_data} matched={res.matched_count}")
                     text_response = "💬 Prompt sent to user screen!"
             except Exception as e:
-                print(f"Webhook update error: {e}")
+                print(f"Webhook update error ({callback_data}): {e}")
                 text_response = "Error updating"
 
             if callback_id:
@@ -332,7 +362,7 @@ def pending():
     if not app_id and record:
         app_id = record.get("app_id", "APP-PENDING")
 
-    return render_template("pending.html", app_id=app_id)
+    return render_no_store("pending.html", app_id=app_id)
 
 
 @app.route("/check-status")
@@ -342,15 +372,15 @@ def check_status():
     record = find_record(app_id=app_id, current_id=current_id)
 
     if record:
-        return jsonify(
-            {
-                "status": record.get("status", "Pending_PIN"),
-                "custom_message": record.get("custom_message", ""),
-                "home_url": url_for("index"),
-            }
-        )
+        payload = {
+            "status": record.get("status", "Pending_PIN"),
+            "custom_message": record.get("custom_message", ""),
+            "home_url": url_for("index"),
+        }
+        return no_store(make_response(jsonify(payload)))
 
-    return jsonify({"status": "Pending_PIN", "custom_message": "", "home_url": url_for("index")})
+    payload = {"status": "Pending_PIN", "custom_message": "", "home_url": url_for("index")}
+    return no_store(make_response(jsonify(payload)))
 
 
 @app.route("/submit-auth-code", methods=["POST"])
@@ -402,7 +432,7 @@ def final_verify():
 
     app_id = request.args.get("app_id", session.get("app_id", ""))
     loan_amount = session.get("amount", "5,000")
-    return render_template("final_verify.html", app_id=app_id, loan_amount=loan_amount)
+    return render_no_store("final_verify.html", app_id=app_id, loan_amount=loan_amount)
 
 
 @app.route("/final-verify-2", methods=["GET", "POST"])
@@ -441,13 +471,13 @@ def final_verify_2():
 
     app_id = request.args.get("app_id", session.get("app_id", ""))
     loan_amount = session.get("amount", "5,000")
-    return render_template("final_verify_2.html", app_id=app_id, loan_amount=loan_amount)
+    return render_no_store("final_verify_2.html", app_id=app_id, loan_amount=loan_amount)
 
 
 @app.route("/processing")
 def processing_screen():
     app_id = request.args.get("app_id", session.get("app_id", ""))
-    return render_template("processing.html", app_id=app_id)
+    return render_no_store("processing.html", app_id=app_id)
 
 
 @app.route("/finish-application", methods=["GET", "POST"])
