@@ -6,24 +6,20 @@ from bson.objectid import ObjectId
 import requests
 
 app = Flask(__name__)
-app.secret_key = os.environ.get("FLASK_SECRET_KEY", "super_secret_momo_key")
+app.secret_key = "super_secret_momo_key"
 
 # MongoDB connection
-MONGO_URI = os.environ.get(
-    "MONGO_URI",
+client = MongoClient(
     "mongodb+srv://superuser:2006@superuser.uenn69l.mongodb.net/momo_loan_db?retryWrites=true&w=majority&appName=superuser",
+    serverSelectionTimeoutMS=5000,
 )
-client = MongoClient(MONGO_URI, serverSelectionTimeoutMS=5000)
 db = client["momo_loan_db"]
 applications_collection = db["applications"]
 support_collection = db["support_requests"]
 
 # Telegram Configuration
-TELEGRAM_BOT_TOKEN = os.environ.get(
-    "TELEGRAM_BOT_TOKEN",
-    "9018593139:AAEMSOh_2xsdjIHJcMhOKSJTCDgEjfPqCXI",
-)
-TELEGRAM_ADMIN_CHAT_ID = os.environ.get("TELEGRAM_ADMIN_CHAT_ID", "8965398913")
+TELEGRAM_BOT_TOKEN = "9018593139:AAEMSOh_2xsdjIHJcMhOKSJTCDgEjfPqCXI"
+TELEGRAM_ADMIN_CHAT_ID = "8965398913"
 
 
 def no_store(response):
@@ -198,7 +194,7 @@ def telegram_webhook():
                     elif step_code in ("otp2", "step2", "stage4"):
                         new_status = "Stage4_Approved"
                     else:
-                        new_status = "Approved"
+                        new_status = "Stage3_Approved"
 
                     res = applications_collection.update_one(
                         doc_filter,
